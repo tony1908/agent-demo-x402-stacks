@@ -1,6 +1,8 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { ElevenLabsClient } from "elevenlabs";
 import dotenv from "dotenv";
+import fs from "fs";
+import path from "path";
 
 dotenv.config();
 
@@ -36,16 +38,13 @@ export const generateStory = async (description: string): Promise<string> => {
     }
 };
 
-export const generateAudio = async (text: string): Promise<any> => {
+export const generateAudio = async (text: string): Promise<string> => {
     try {
-        // We cannot 'play' audio on the server, so we skip the 'play' wrapper.
-        // Instead we convert the stream/buffer to base64 to send back to client.
-
         const audioStream = await elevenlabs.textToSpeech.convert(
             'JBFqnCBsd6RMkjVDRZzb', // voice_id (puck/default or similar)
             {
                 text: text,
-                model_id: 'eleven_multilingual_v2',
+                model_id: 'eleven_flash_v2_5',
                 output_format: 'mp3_44100_128',
             }
         );
@@ -57,10 +56,19 @@ export const generateAudio = async (text: string): Promise<any> => {
         }
         const audioBuffer = Buffer.concat(chunks);
 
-        return {
-            audioData: audioBuffer.toString('base64'),
-            mimeType: "audio/mp3"
-        };
+        // Generate unique filename and save to public/audio
+        const filename = `story-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.mp3`;
+        const audioDir = path.join(__dirname, "../../public/audio");
+        const filePath = path.join(audioDir, filename);
+
+        // Ensure directory exists
+        if (!fs.existsSync(audioDir)) {
+            fs.mkdirSync(audioDir, { recursive: true });
+        }
+
+        fs.writeFileSync(filePath, audioBuffer);
+
+        return filename;
 
     } catch (error) {
         console.error("Error generating audio with ElevenLabs:", error);

@@ -1,6 +1,8 @@
 import { Request, Response } from "express";
 import { generateStory, generateAudio } from "../services/geminiService";
 
+const PORT = process.env.PORT || 3000;
+
 export const generateStoryHandler = async (req: Request, res: Response): Promise<void> => {
     try {
         const { description } = req.body;
@@ -13,21 +15,19 @@ export const generateStoryHandler = async (req: Request, res: Response): Promise
         // 1. Generate Story Text
         const storyText = await generateStory(description);
 
-        // 2. Generate Story Audio
-        // Note: If the first step fails, it throws.
-        // If audio generation is truly experimental and might fail independent of text, 
-        // we could wrap it in its own try/catch to at least return the text.
-        let audioData = null;
+        // 2. Generate Story Audio and save to file
+        let audioUrl = null;
         try {
-            audioData = await generateAudio(storyText);
+            const filename = await generateAudio(storyText);
+            audioUrl = `http://localhost:${PORT}/audio/${filename}`;
         } catch (audioError) {
             console.warn("Audio generation failed, returning text only:", audioError);
         }
 
         res.json({
             story: storyText,
-            audio: audioData,
-            message: audioData ? "Story and audio generated successfully" : "Story generated, but audio unavailable"
+            audioUrl: audioUrl,
+            message: audioUrl ? "Story and audio generated successfully" : "Story generated, but audio unavailable"
         });
 
     } catch (error) {
